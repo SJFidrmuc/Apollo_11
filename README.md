@@ -40,3 +40,11 @@ cargo run -p panel --release --example preview   # vykreslí /tmp/dsky.png
 ## Licence
 
 MIT (viz `LICENSE`). Luminary 099 je volné dílo. Písmo Liberation (SIL OFL) je v `panel/assets`.
+
+## 3D aplikace (`sim`)
+
+Kabina lunárního modulu v první osobě s funkčním DSKY napojeným na emulovaný AGC (Luminary 099), otevíratelný poklop, žebřík a měsíční povrch.
+Spuštění: `cargo run -p apollo11 --release`. Ovládání: WASD + myš, E (poklop/žebřík), klik myší nebo klávesnice na DSKY.
+
+![Kabina LM](docs/kabina-lm.png)
+![LM na povrchu](docs/lm-povrch.png)

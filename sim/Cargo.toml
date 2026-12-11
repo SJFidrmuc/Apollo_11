@@ -1,0 +1,12 @@
+[package]
+name = "apollo11"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Simulátor Apollo 11 – kabina LM s funkčním DSKY a řídicím počítačem"
+
+[dependencies]
+agc = { path = "../agc" }
+panel = { path = "../panel" }
+macroquad = { version = "0.4", default-features = false }
+tiny-skia = "0.11"

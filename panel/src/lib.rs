@@ -5,6 +5,8 @@ use agc::{keys, Dsky};
 use fontdue::Font;
 use tiny_skia::*;
 
+pub mod lm_panels;
+
 pub const DESIGN_W: f32 = 1000.0;
 pub const DESIGN_H: f32 = 1160.0;
 
@@ -116,18 +118,18 @@ pub struct PanelState<'a> {
 
 // ------------------------------------------------------------ pomocné kreslení
 
-struct Ctx {
-    pm: Pixmap,
-    s: f32,
-    bold: Font,
-    narrow: Font,
+pub(crate) struct Ctx {
+    pub(crate) pm: Pixmap,
+    pub(crate) s: f32,
+    pub(crate) bold: Font,
+    pub(crate) narrow: Font,
 }
 
-fn col(r: u8, g: u8, b: u8, a: u8) -> Color {
+pub(crate) fn col(r: u8, g: u8, b: u8, a: u8) -> Color {
     Color::from_rgba8(r, g, b, a)
 }
 
-fn rrect(x: f32, y: f32, w: f32, h: f32, r: f32) -> Path {
+pub(crate) fn rrect(x: f32, y: f32, w: f32, h: f32, r: f32) -> Path {
     let mut pb = PathBuilder::new();
     let k = 0.5523 * r;
     pb.move_to(x + r, y);
@@ -144,17 +146,25 @@ fn rrect(x: f32, y: f32, w: f32, h: f32, r: f32) -> Path {
 }
 
 impl Ctx {
+    pub(crate) fn new(width: u32, height: u32, design_w: f32) -> Ctx {
+        Ctx {
+            pm: Pixmap::new(width, height).unwrap(),
+            s: width as f32 / design_w,
+            bold: Font::from_bytes(FONT_BOLD, fontdue::FontSettings::default()).unwrap(),
+            narrow: Font::from_bytes(FONT_NARROW, fontdue::FontSettings::default()).unwrap(),
+        }
+    }
     fn tf(&self) -> Transform {
         Transform::from_scale(self.s, self.s)
     }
-    fn fill(&mut self, path: &Path, c: Color) {
+    pub(crate) fn fill(&mut self, path: &Path, c: Color) {
         let mut p = Paint::default();
         p.set_color(c);
         p.anti_alias = true;
         let t = self.tf();
         self.pm.fill_path(path, &p, FillRule::Winding, t, None);
     }
-    fn fill_grad(&mut self, path: &Path, y0: f32, y1: f32, c0: Color, c1: Color) {
+    pub(crate) fn fill_grad(&mut self, path: &Path, y0: f32, y1: f32, c0: Color, c1: Color) {
         let mut p = Paint::default();
         p.anti_alias = true;
         p.shader = LinearGradient::new(
@@ -168,7 +178,7 @@ impl Ctx {
         let t = self.tf();
         self.pm.fill_path(path, &p, FillRule::Winding, t, None);
     }
-    fn stroke(&mut self, path: &Path, c: Color, w: f32) {
+    pub(crate) fn stroke(&mut self, path: &Path, c: Color, w: f32) {
         let mut p = Paint::default();
         p.set_color(c);
         p.anti_alias = true;
@@ -176,13 +186,13 @@ impl Ctx {
         let t = self.tf();
         self.pm.stroke_path(path, &p, &st, t, None);
     }
-    fn rect(&mut self, x: f32, y: f32, w: f32, h: f32, r: f32, c: Color) {
+    pub(crate) fn rect(&mut self, x: f32, y: f32, w: f32, h: f32, r: f32, c: Color) {
         let p = rrect(x, y, w, h, r);
         self.fill(&p, c);
     }
 
     /// Text zarovnaný na střed (cx, cy) v návrhových jednotkách.
-    fn text(&mut self, s: &str, cx: f32, cy: f32, size: f32, color: Color, narrow: bool, spacing: f32) {
+    pub(crate) fn text(&mut self, s: &str, cx: f32, cy: f32, size: f32, color: Color, narrow: bool, spacing: f32) {
         let px = size * self.s;
         let font = if narrow { &self.narrow } else { &self.bold };
         // šířka
