@@ -1,0 +1,11 @@
+[package]
+name = "panel"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Věrohodně vypadající panel DSKY (kresleno softwarově)"
+
+[dependencies]
+agc = { path = "../agc" }
+tiny-skia = "0.11"
+fontdue = "0.9"

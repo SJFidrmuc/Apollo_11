@@ -1,0 +1,67 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # 1) Přeloží původní kód Luminary 099 (Apollo 11, LM) assemblerem yaYUL
+  #    a ověří, že odpovídá ROM uložené v repozitáři.
+  rom:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stáhnout zdroje Virtual AGC (Luminary099 + yaYUL)
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/virtualagc/virtualagc.git /tmp/vagc
+          git -C /tmp/vagc sparse-checkout set Luminary099 yaYUL
+      - name: Přeložit yaYUL
+        run: make -C /tmp/vagc/yaYUL cc=gcc NVER='"\"1\""' PREFIX=/tmp/yaprefix CFLAGS="-w -O1"
+      - name: Přeložit Luminary099
+        working-directory: /tmp/vagc/Luminary099
+        run: /tmp/vagc/yaYUL/yaYUL --force MAIN.agc > build.log || true
+      - name: Porovnat s rom/Luminary099.bin
+        run: cmp /tmp/vagc/Luminary099/MAIN.agc.bin rom/Luminary099.bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Luminary099-rom
+          path: /tmp/vagc/Luminary099/MAIN.agc.bin
+
+  # 2) Testy emulátoru AGC + porovnání s referenčním yaAGC instrukci po instrukci.
+  agc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Jednotkové a integrační testy
+        run: cargo test -p agc --release
+      - name: Stáhnout referenční yaAGC
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/virtualagc/virtualagc.git /tmp/vagc
+          git -C /tmp/vagc sparse-checkout set yaAGC
+      - name: Sestavit referenční emulátor (orákulum)
+        run: bash tools/build_oracle.sh /tmp/vagc/yaAGC /tmp/oracle
+      - name: Porovnat stopu registrů (3 000 000 cyklů)
+        run: bash tools/compare_trace.sh /tmp/oracle/oracle 3000000
+
+  # 3) Aplikace pro Windows.
+  windows:
+    runs-on: windows-latest
+    needs: [agc]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Sestavit
+        run: cargo build --release --workspace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apollo11-windows
+          path: |
+            target/release/*.exe
+            rom/Luminary099.bin

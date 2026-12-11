@@ -1,0 +1,3 @@
+[workspace]
+members = ["agc", "panel"]
+resolver = "2"
