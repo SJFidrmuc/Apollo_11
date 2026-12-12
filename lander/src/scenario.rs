@@ -26,7 +26,7 @@ fn kepler(m: f64, e: f64) -> f64 {
 pub fn build(t_now_cs: f64) -> Scenario {
     let rls_moon = V3::from_arr(site_vector(R_SITE, SITE_LAT, SITE_LON));
     // čas přistání: ~5,5 min do zážehu + ~11 min brzdění a přiblížení
-    let tland_cs = t_now_cs + (330.0 + 700.0) * 100.0;
+    let tland_cs = t_now_cs + (330.0 + 664.4) * 100.0;
     let m = moon_matrix(tland_cs);
     let r_s = V3::from_arr(moon_to_ref(&m, rls_moon.arr()));
     let north = V3::from_arr(m[2]);

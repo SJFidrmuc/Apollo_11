@@ -31,18 +31,34 @@ pub fn set_flag(a: &mut Agc, word: &str, mask: u16, on: bool) {
 pub fn load_p63_state(a: &mut Agc, sc: &Scenario) {
     poke_vec(a, "RN", sc.r0.arr(), (1u64 << 27) as f64);
     poke_vec(a, "VN", sc.v0.arr(), 3200.0);
+    // Encke: po rektifikaci je kónický stav RCV/VCV roven RRECT/VRECT (DELTAV, NUV, TC, XKEP = 0).
+    poke_vec(a, "RCVLEM", sc.r0.arr(), (1u64 << 27) as f64);
+    poke_vec(a, "VCVLEM", sc.v0.arr(), 3200.0);
     let (h, l) = dp_pack(sc.t0_cs as i64);
     a.poke_dp(sym("PIPTIME"), h, l);
     poke_vec(a, "RLS", sc.rls_moon.arr(), (1u64 << 27) as f64);
     let (h, l) = dp_pack(sc.tland_cs as i64);
     a.poke_dp(sym("TLAND"), h, l);
-    // REFSMMAT = I (B-1): prvky 0.5
+    // REFSMMAT: soustava přistávacího místa (X = nahoru v místě přistání, Z = po dráze, Y = Z × X), prvky B-1.
+    let mm = crate::moon::moon_matrix(sc.tland_cs);
+    let up = crate::vec3::V3::from_arr(crate::moon::moon_to_ref(&mm, sc.rls_moon.arr())).unit();
+    let h = sc.r0.cross(sc.v0).unit();
+    let fwd = h.cross(up).unit();
+    let yy = fwd.cross(up).unit();
+    let rows = [up, yy, fwd];
     let base = sym("REFSMMAT");
-    for k in 0..9 {
-        let f = if k % 4 == 0 { 0.5 } else { 0.0 };
-        let (hi, lo) = dp_frac(f);
-        a.poke_dp(base + 2 * k, hi, lo);
+    for (i, row) in rows.iter().enumerate() {
+        for (j, x) in [row.0, row.1, row.2].iter().enumerate() {
+            let (hi, lo) = dp_frac(x / 2.0);
+            a.poke_dp(base + 2 * (3 * i + j), hi, lo);
+        }
     }
+    // Trvalý stavový vektor LM pro integraci (RRECTLEM, VRECTLEM, TETLEM) a příznak „LM je v poli Měsíce“.
+    poke_vec(a, "RRECTHIS", sc.r0.arr(), (1u64 << 27) as f64);
+    poke_vec(a, "VRECTLEM", sc.v0.arr(), 3200.0);
+    let (h, l) = dp_pack(sc.t0_cs as i64);
+    a.poke_dp(sym("TETTHIS"), h, l);
+    set_flag(a, "FLAGWRD8", 0o2000, true); // LMOONFLG
     set_flag(a, "FLAGWRD3", 0o10000, true); // REFSMFLG
 }
 

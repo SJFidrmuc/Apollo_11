@@ -15,6 +15,7 @@ fn main() {
     load_p63_state(&mut m, &sc);
     load_padload(&mut m);
     for k in [keys::VERB, 8, 2, keys::ENTR] { key(&mut m, &mut d, k); }
+    run(&mut m, &mut d, 2.0);
     key(&mut m, &mut d, keys::ENTR);
     for _i in 0..6 { run(&mut m, &mut d, 3.0); println!("{}\n", d.text()); }
 }

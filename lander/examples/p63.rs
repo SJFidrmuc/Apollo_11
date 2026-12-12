@@ -20,30 +20,32 @@ fn main() {
     load_p63_state(&mut m, &sc);
     load_padload(&mut m);
     println!("r0={:?} |r|={:.0} |v|={:.1}", sc.r0, sc.r0.norm(), sc.v0.norm());
+    println!("X pre FAIL={:o}", m.peek(sym("FAILREG")));
     for k in [keys::VERB, 3, 7, keys::ENTR] { key(&mut m, &mut d, k); }
     run(&mut m, &mut d, 1.0);
     for k in [keys::digit(6), keys::digit(3), keys::ENTR] { key(&mut m, &mut d, k); }
     let dpv = |m: &Agc, n: &str, k: usize, scale: f64| { let b = sym(n) + 2*k; frac_of_dp(m.peek(b), m.peek(b+1)) * scale };
-    let n_steps = (400.0 * MCT_PER_SECOND) as u64;
-    let mut hits = 0;
-    for _ in 0..n_steps {
+    println!("FLAGWRD8={:o} FLAGWRD3={:o} FLAGWRD9={:o} PBODY={:o}", m.peek(sym("FLAGWRD8")), m.peek(sym("FLAGWRD3")), m.peek(sym("FLAGWRD9")), m.peek(sym("PBODY")));
+    let n_steps = (60.0 * MCT_PER_SECOND) as u64;
+    let rd = |m: &Agc, n: &str| dp_unpack(m.peek(sym(n)), m.peek(sym(n)+1)) as f64 / 100.0;
+    let vecs = |m: &Agc, n: &str, sc: f64| -> Vec<f64> { (0..3).map(|k| frac_of_dp(m.peek(sym(n)+2*k), m.peek(sym(n)+2*k+1)) * sc).collect() };
+    let fv = |m: &Agc, n: &str, k: usize| frac_of_dp(m.peek(sym(n)+2*k), m.peek(sym(n)+2*k+1));
+    let mut cnt = 0;
+    for _ in 0..(1.0*MCT_PER_SECOND) as u64 {
         m.step(); while let Some(o) = m.outputs.pop_front() { d.feed(o); }
-        if m.reg(REG_Z) == 0o3102 && (m.reg(REG_BB) >> 10) & 0o37 == 0o32 {
-            hits += 1;
-            let rgu: Vec<f64> = (0..3).map(|k| dpv(&m, "RGU", k, 16777216.0)).collect();
-            let vgu: Vec<f64> = (0..3).map(|k| dpv(&m, "VGU", k, 102400.0)).collect();
-            let b = 301usize;
-            let td = dp_unpack(m.peek(b + 32), m.peek(b + 33)) as f64 / 100.0;
-            let tat = dp_unpack(m.peek(b + 12), m.peek(b + 13)) as f64 / 100.0;
-            let rr: Vec<f64> = (0..3).map(|k| frac_of_dp(m.peek(b + 14 + 2*k), m.peek(b + 15 + 2*k)) * 134217728.0).collect();
-            let vv: Vec<f64> = (0..3).map(|k| frac_of_dp(m.peek(b + 20 + 2*k), m.peek(b + 21 + 2*k)) * 3200.0).collect();
-            let rn: Vec<f64> = (0..3).map(|k| frac_of_dp(m.peek(sym("RN") + 2*k), m.peek(sym("RN") + 2*k+1)) * 134217728.0).collect();
-            println!("   RATT1={:.0?} VATT1={:.1?} RN={:.0?} PIPTIME={:.1}", rr, vv, rn, dp_unpack(m.peek(sym("PIPTIME")), m.peek(sym("PIPTIME")+1)) as f64/100.0);
-            if hits <= 1 { let w: Vec<String> = (0..46).map(|k| format!("{:o}", m.peek(b + k))).collect(); println!("   VACDUMP {}", w.join(" ")); }
-            println!("   PD: TDEC1={:.2} TAT={:.2} PUSHLOC={:o}", td, tat, m.peek(sym("PUSHLOC")));
-            println!("DDUMCALC #{} t={:.1} A={:o} TDEC1={:.2} PIPT1={:.2} RGU={:.0?} VGU={:.1?}", hits, agc_cs(&m)/100.0, m.reg(REG_A),
-                dp_unpack(m.peek(sym("TDEC1")), m.peek(sym("TDEC1")+1)) as f64/100.0,
-                dp_unpack(m.peek(sym("PIPTIME1")), m.peek(sym("PIPTIME1")+1)) as f64/100.0, rgu, vgu);
+        if m.reg(REG_Z) == 1899 && ((m.reg(REG_BB) >> 10) & 0o37) == 0o31 {
+            cnt += 1;
+            if cnt < 0 {
+                let g = |n: &str| (0..3).map(|k| fv(&m, n, k)).collect::<Vec<_>>();
+                println!("X ROOTPSRS t={:.1} R*2^24={:.0?} LAND*2^24={:.0?} V={:.5?} RGU={:.5?} VGU={:.5?} RDG={:.5?} VDG={:.5?} TTF8={:.6} TABLTTF={:.6?}", agc_cs(&m)/100.0,
+                    g("R").iter().map(|x| x*16777216.0).collect::<Vec<_>>(), g("LAND").iter().map(|x| x*16777216.0).collect::<Vec<_>>(), g("V"), g("RGU"), g("VGU"), g("RDG"), g("VDG"), fv(&m,"TTF/8",0), (0..4).map(|k| fv(&m,"TABLTTF",k)).collect::<Vec<_>>());
+            }
         }
+    }
+    for i in 0..30 { run(&mut m, &mut d, 10.0);
+        let tig = dp_unpack(m.peek(sym("TIG")), m.peek(sym("TIG")+1)) as f64 / 100.0;
+        let f = sym("FAILREG");
+        println!("X t={:.0} TIG={:.1} NIGN={} FAIL={:o} TDEC1={:.1}", agc_cs(&m)/100.0, tig, m.peek(sym("NIGNLOOP")), m.peek(f+1), rd(&m,"TDEC1"));
+        if i % 5 == 4 { println!("X {}", d.text().replace('\n', " | ")); }
     }
 }
