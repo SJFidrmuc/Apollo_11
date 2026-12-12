@@ -15,3 +15,5 @@ open(p,'w').write(s)
 P
 gcc -w -O1 -I"$Y" "$HERE/oracle_driver.c" "$Y/agc_engine.c" "$Y/agc_engine_init.c" "$OUT/NullAPI2.c" \
     "$Y/Backtrace.c" "$Y/agc_utilities.c" -o "$OUT/oracle" -lm
+gcc -w -O1 -I"$Y" "$HERE/oracle_script.c" "$Y/agc_engine.c" "$Y/agc_engine_init.c" "$OUT/NullAPI2.c" \
+    "$Y/Backtrace.c" "$Y/agc_utilities.c" -o "$OUT/oracle_script" -lm

@@ -1505,3 +1505,24 @@ pub mod keys {
         if d == 0 { D0 } else { d }
     }
 }
+
+/// Tabulka erasable symbolů Luminary 099 (jméno -> plochý index 0..2047),
+/// vygenerovaná z výstupu yaYUL (`MAIN.agc.symtab`).
+static SYMBOLS: &str = include_str!("../symbols_erasable.txt");
+
+/// Plochý index erasable proměnné podle jména (např. "RN", "REFSMMAT").
+pub fn symbol(name: &str) -> Option<usize> {
+    SYMBOLS.lines().find_map(|l| {
+        let mut it = l.split_whitespace();
+        (it.next()? == name).then(|| it.next()?.parse().ok()).flatten()
+    })
+}
+
+impl Agc {
+    /// Přečte 15bitové slovo z erasable (plochý index).
+    pub fn peek(&self, flat: usize) -> u16 { self.erasable[flat / 256][flat % 256] }
+    pub fn poke(&mut self, flat: usize, v: u16) { self.erasable[flat / 256][flat % 256] = v & 0o77777; }
+    /// Dvojslovo (DP) – vyšší slovo na `flat`, nižší na `flat+1`.
+    pub fn peek_dp(&self, flat: usize) -> (u16, u16) { (self.peek(flat), self.peek(flat + 1)) }
+    pub fn poke_dp(&mut self, flat: usize, hi: u16, lo: u16) { self.poke(flat, hi); self.poke(flat + 1, lo); }
+}
